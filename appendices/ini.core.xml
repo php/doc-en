@@ -610,6 +610,34 @@ Hard memory limit of 201326592 bytes exhausted
   
   <section xml:id="ini.sect.performance">
    <title>Performance Tuning</title>
+   <simpara>
+    When PHP resolves a path on the local filesystem to an absolute path,
+    following symbolic links and removing <literal>.</literal> and
+    <literal>..</literal> components, it stores the result in the realpath
+    cache. The cache is used by <link linkend="function.include">include</link>
+    and <link linkend="function.require">require</link>, by the filesystem
+    functions such as <function>fopen</function> working on local files,
+    and by <function>realpath</function>.
+   </simpara>
+   <simpara>
+    The cache belongs to the PHP process, or to the thread in a thread-safe
+    build, and is not emptied at the end of a request. An entry is dropped
+    when it is older than
+    <link linkend="ini.realpath-cache-ttl">realpath_cache_ttl</link> seconds.
+    The whole cache is cleared when <function>unlink</function>,
+    <function>rename</function> or <function>rmdir</function> is called on a
+    local file, and when <function>clearstatcache</function> is called with
+    <parameter>clear_realpath_cache</parameter> set to &true;.
+   </simpara>
+   <warning>
+    <simpara>
+     Changes made outside of PHP, such as a deployment that switches a
+     symbolic link to a new release directory, are not seen until the cache
+     entries expire or the cache is cleared. Until then, PHP keeps loading
+     files from the old target, and <function>realpath</function> may return
+     a path that no longer exists.
+    </simpara>
+   </warning>
    <para>
     <table>
      <title>Performance Tuning</title>
@@ -680,7 +708,8 @@ Hard memory limit of 201326592 bytes exhausted
        <para>
         Duration of time (in seconds) for which to cache realpath information
         for a given file or directory. For systems with rarely changing files,
-        consider increasing the value.
+        consider increasing the value. If set to <literal>0</literal>,
+        entries never expire.
        </para>
       </listitem>
      </varlistentry>
