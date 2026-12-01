@@ -610,6 +610,38 @@ Hard memory limit of 201326592 bytes exhausted
   
   <section xml:id="ini.sect.performance">
    <title>Performance Tuning</title>
+   <simpara>
+    When PHP resolves a path on the local filesystem to an absolute path,
+    following symbolic links and removing <literal>.</literal> and
+    <literal>..</literal> components, it stores the result in the realpath
+    cache. The cache is used by <link linkend="function.include">include</link>
+    and <link linkend="function.require">require</link>, by filesystem
+    functions such as <function>fopen</function> working on local files,
+    and by <function>realpath</function>.
+   </simpara>
+   <simpara>
+    The cache belongs to the PHP process, or to the thread in a thread-safe
+    build, and is not emptied at the end of a request. An entry is no longer
+    used once it is older than
+    <link linkend="ini.realpath-cache-ttl">realpath_cache_ttl</link> seconds.
+    The whole cache is cleared after a successful <function>unlink</function>
+    or <function>rmdir</function> of a local file, after a successful
+    <function>rename</function> within the same filesystem, and when
+    <function>clearstatcache</function> is called with
+    <parameter>clear_realpath_cache</parameter> set to &true; and no
+    <parameter>filename</parameter>.
+   </simpara>
+   <warning>
+    <simpara>
+     When a symbolic link is changed or a file is deleted outside of the
+     current PHP process,
+     such as during a deployment that switches a symbolic link to a new
+     release directory, the change is not seen until the cache entries
+     expire or the cache is cleared. Until then, PHP keeps resolving paths
+     to the old target, and <function>realpath</function> may return a path
+     that does not exist.
+    </simpara>
+   </warning>
    <para>
     <table>
      <title>Performance Tuning</title>
@@ -677,11 +709,12 @@ Hard memory limit of 201326592 bytes exhausted
        <type>int</type>
       </term>
       <listitem>
-       <para>
+       <simpara>
         Duration of time (in seconds) for which to cache realpath information
         for a given file or directory. For systems with rarely changing files,
-        consider increasing the value.
-       </para>
+        consider increasing the value. If set to <literal>0</literal>,
+        entries never expire.
+       </simpara>
       </listitem>
      </varlistentry>
     </variablelist>
