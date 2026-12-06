@@ -126,9 +126,12 @@ unset($_SESSION['count']);
    way.  The second method embeds the session id directly into URLs.
   </para>
   <para>
-   PHP is capable of transforming links transparently. If the run-time
-   option <literal>session.use_trans_sid</literal> is enabled, relative
-   URIs will be changed to contain the session id automatically.
+   PHP can add the session ID to links automatically. If
+   <link linkend="ini.session.use-trans-sid">session.use_trans_sid</link>
+   is enabled and
+   <link linkend="ini.session.use-only-cookies">session.use_only_cookies</link>
+   is disabled, the session ID is added to relative URIs when the client
+   did not send a session cookie.
    <note>
     <para>
     The <link linkend="ini.arg-separator.output">arg_separator.output</link>
@@ -137,15 +140,24 @@ unset($_SESSION['count']);
     </para>
    </note>
   </para>
+  <simpara>
+   Alternatively, use the <constant>SID</constant> constant, which is
+   defined once the session has started. It holds
+   <literal>session_name=session_id</literal> if
+   <link linkend="ini.session.use-only-cookies">session.use_only_cookies</link>
+   is disabled and the client did not send a session cookie. Otherwise, it
+   is an empty string, so it can always be added to URLs.
+  </simpara>
+  <warning>
+   <simpara>
+    As of PHP 8.4.0, the <constant>SID</constant> constant is deprecated.
+    So are enabling <literal>session.use_trans_sid</literal>, disabling
+    <literal>session.use_only_cookies</literal>, and setting
+    <literal>session.trans_sid_hosts</literal> to a non-empty value.
+   </simpara>
+  </warning>
   <para>
-   Alternatively, you can use the constant <constant>SID</constant> which is
-   defined if the session started.  If the client did not send an appropriate session
-   cookie, it has the form <literal>session_name=session_id</literal>.
-   Otherwise, it expands to an empty string. Thus, you can embed it
-   unconditionally into URLs.
-  </para>
-  <para>
-   The following example demonstrates how to register a variable, and
+   The following example demonstrates how to use a session variable, and
    how to link correctly to another page using <constant>SID</constant>.
    <example>
     <title>Counting the number of hits of a single user</title>
@@ -178,17 +190,20 @@ here</a>.
    The <function>htmlspecialchars</function> may be used when printing the <constant>SID</constant>
    in order to prevent XSS related attacks.
   </para>
-  <para>
-   Printing the <constant>SID</constant>, like shown above, is not necessary if
-   <link linkend="ini.session.use-trans-sid">
-   --enable-trans-sid</link> was used to compile PHP.
-  </para>
+  <simpara>
+   If <link linkend="ini.session.use-trans-sid">session.use_trans_sid</link>
+   is enabled, there is no need to print the <constant>SID</constant> as
+   shown above.
+  </simpara>
   <note>
-   <para>
-    Non-relative URLs are assumed to point to external sites and
-    hence don't append the <constant>SID</constant>, as it would be a security risk to
-    leak the <constant>SID</constant> to a different server.
-   </para>
+   <simpara>
+    Absolute URLs only get the session ID if their host is listed in
+    <link linkend="ini.session.trans-sid-hosts">session.trans_sid_hosts</link>.
+    Forms are an exception: if <literal>session.trans_sid_hosts</literal> is
+    empty, forms that point to the current host
+    (<varname>$_SERVER['HTTP_HOST']</varname>) also get it. This keeps the
+    session ID from leaking to other servers.
+   </simpara>
   </note>
  </section>
 
@@ -208,14 +223,14 @@ here</a>.
    <parameter>destroy</parameter> for deleting a session and <parameter>gc</parameter> for periodic garbage
    collection.
   </para>
-  <para>
+  <simpara>
    Therefore, PHP always requires session save handlers. The default is usually the
    internal 'files' save handler. A custom save handler can be set using
    <function>session_set_save_handler</function>. Alternative internal save handlers are also
-   provided by PHP extensions, such as <parameter>sqlite</parameter>,
-   <parameter>memcache</parameter> and <parameter>memcached</parameter> and can be set with
+   provided by PHP extensions, such as <literal>memcache</literal> and
+   <literal>memcached</literal>, and can be set with
    <link linkend="ini.session.save-handler">session.save_handler</link>.
-  </para>
+  </simpara>
   <para>
    When the session starts, PHP will internally call the <parameter>open</parameter> handler followed by the
    <parameter>read</parameter> callback which should return an encoded string exactly as it was originally
