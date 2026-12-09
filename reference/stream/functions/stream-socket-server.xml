@@ -55,26 +55,24 @@
     <varlistentry>
      <term><parameter>error_code</parameter></term>
      <listitem>
-      <para>
-       If the optional <parameter>error_code</parameter> and <parameter>error_message</parameter>
-       arguments are present they will be set to indicate the actual system
-       level error that occurred in the system-level <literal>socket()</literal>,
-       <literal>bind()</literal>, and <literal>listen()</literal> calls. If
-       the value returned in <parameter>error_code</parameter> is 
-       <literal>0</literal> and the function returned &false;, it is an
-       indication that the error occurred before the <literal>bind()</literal>
-       call. This is most likely due to a problem initializing the socket. 
-       Note that the <parameter>error_code</parameter> and
-       <parameter>error_message</parameter> arguments will always be passed by reference.
-      </para>
+      <simpara>
+       Always set to <literal>0</literal>.
+       The error number of the failed system call is not reported.
+      </simpara>
      </listitem>
     </varlistentry>
     <varlistentry>
      <term><parameter>error_message</parameter></term>
      <listitem>
-      <para>
-       See <parameter>error_code</parameter> description.
-      </para>
+      <simpara>
+       Set to the error message if the function fails, for example
+       if <parameter>address</parameter> cannot be parsed or resolved,
+       or if the system-level <literal>bind()</literal> call fails.
+       It is set to an empty string if the system-level
+       <literal>listen()</literal> call fails and, prior to PHP 8.6.0,
+       if the system-level <literal>bind()</literal> call fails on a
+       Unix domain socket.
+      </simpara>
      </listitem>
     </varlistentry>
     <varlistentry>
@@ -122,6 +120,14 @@
     </thead>
     <tbody>
      <row>
+      <entry>8.6.0</entry>
+      <entry>
+       <parameter>error_message</parameter> is now set if the system-level
+       <literal>bind()</literal> call fails on a Unix domain socket.
+       Previously, it was set to an empty string.
+      </entry>
+     </row>
+     <row>
       <entry>8.0.0</entry>
       <entry>
        <parameter>context</parameter> is nullable now.
@@ -142,7 +148,7 @@
 <?php
 $socket = stream_socket_server("tcp://0.0.0.0:8000", $errno, $errstr);
 if (!$socket) {
-  echo "$errstr ($errno)<br />\n";
+  echo "$errstr<br />\n";
 } else {
   while ($conn = stream_socket_accept($socket)) {
     fwrite($conn, 'The local time is ' . date('n/j/Y g:i a') . "\n");
@@ -171,7 +177,7 @@ if (!$socket) {
 <?php
 $socket = stream_socket_server("udp://127.0.0.1:1113", $errno, $errstr, STREAM_SERVER_BIND);
 if (!$socket) {
-    die("$errstr ($errno)");
+    die($errstr);
 }
 
 do {
