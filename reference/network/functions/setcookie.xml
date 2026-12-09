@@ -200,7 +200,8 @@
   &reftitle.returnvalues;
   <simpara>
    If output exists prior to calling this function,
-   <function>setcookie</function> will fail and return &false;. If
+   <function>setcookie</function> will fail, emit an
+   <constant>E_WARNING</constant>, and return &false;. If
    <function>setcookie</function> successfully runs, it will return &true;.
    This does not indicate whether the user accepted the cookie.
   </simpara>
@@ -208,21 +209,7 @@
 
  <refsect1 role="errors">
   &reftitle.errors;
-  <simpara>
-   If the <parameter>options</parameter> array contains unsupported keys:
-  </simpara>
-  <itemizedlist>
-   <listitem>
-    <simpara>
-     Prior to PHP 8.0.0, an <constant>E_WARNING</constant> was generated.
-    </simpara>
-   </listitem>
-   <listitem>
-    <simpara>
-     As of PHP 8.0.0, a <exceptionname>ValueError</exceptionname> is thrown.
-    </simpara>
-   </listitem>
-  </itemizedlist>
+  &ext.network.cookie-errors;
  </refsect1>
 
  <refsect1 role="changelog">
@@ -236,6 +223,7 @@
      </row>
     </thead>
     <tbody>
+     &ext.network.changelog.cookie-samesite-valueerror;
      <row>
       <entry>8.5.0</entry>
       <entry>
@@ -250,13 +238,9 @@
        previously it was <literal>'D, d-M-Y H:i:s T'</literal>.
       </entry>
      </row>
-     <row>
-      <entry>8.0.0</entry>
-      <entry>
-       Passing unsupported keys now throws a <exceptionname>ValueError</exceptionname>
-       instead of emitting an <constant>E_WARNING</constant>.
-      </entry>
-     </row>
+     &ext.network.changelog.cookie-expires-empty-value;
+     &ext.network.changelog.cookie-errors;
+     &ext.network.changelog.cookie-options-valueerror;
      <row>
       <entry>7.3.0</entry>
       <entry>
@@ -321,8 +305,8 @@ print_r($_COOKIE);
   <example>
    <title><function>setcookie</function> delete example</title>
    <simpara>
-    To delete a cookie set the expiration date to a value in the past
-    (but not zero, which is reserved for session cookies).
+    To delete a cookie, pass an empty value, or set the expiration date to a value
+    in the past (but not zero, which is reserved for session cookies).
    </simpara>
    <simpara>
     To delete the cookies set in previous example:
@@ -330,7 +314,7 @@ print_r($_COOKIE);
    <programlisting role="php">
 <![CDATA[
 <?php
-// set the expiration date to one hour ago
+// an empty value deletes the cookie, whatever the expiration date
 setcookie("TestCookie", "", time() - 3600);
 setcookie("TestCookie", "", time() - 3600, "/~rasmus/", "example.com", 1);
 ?>
@@ -411,12 +395,13 @@ one : cookieone
     </listitem>
     <listitem>
      <simpara>
-      Cookies must be deleted with the same parameters as they were set with.
-      If the <parameter>value</parameter> argument is an empty string, and all other arguments
-      match a previous call to <function>setcookie</function>, then the cookie with the specified
-      name will be deleted from the remote client.
+      If the <parameter>value</parameter> argument is an empty string, <function>setcookie</function>
+      tries to delete the cookie with the specified name from the remote client, and the
+      expiration time passed is ignored.
       This is internally achieved by setting value to <literal>'deleted'</literal> and expiration
       time in the past.
+      The client only deletes the cookie if the <parameter>path</parameter> and
+      <parameter>domain</parameter> match those it was set with.
      </simpara>
     </listitem>
     <listitem>

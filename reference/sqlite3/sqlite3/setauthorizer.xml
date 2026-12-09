@@ -171,11 +171,12 @@
   &reftitle.examples;
   <example>
    <title><methodname>SQLite3::setAuthorizer</methodname> example</title>
-   <para>
+   <simpara>
      This only allows access to reading, and only some columns of the
      <literal>users</literal> table will be returned. Other columns will be replaced with
-     &null;.
-   </para>
+     &null;. The <literal>SELECT</literal> statement itself must be allowed too,
+     because SQLite asks about it before it asks about any column.
+   </simpara>
    <programlisting role="php">
 <![CDATA[
 <?php
@@ -186,6 +187,10 @@ $db->exec('INSERT INTO users VALUES (1, \'Pauline\', \'Snails4eva\');');
 $allowed_columns = ['id', 'name'];
 
 $db->setAuthorizer(function (int $action, ...$args) use ($allowed_columns) {
+    if ($action === SQLite3::SELECT) {
+        return SQLite3::OK;
+    }
+
     if ($action === SQLite3::READ) {
         list($table, $column) = $args;
 
@@ -199,7 +204,7 @@ $db->setAuthorizer(function (int $action, ...$args) use ($allowed_columns) {
     return SQLite3::DENY;
 });
 
-print_r($db->querySingle('SELECT * FROM users WHERE id = 1;'));
+print_r($db->querySingle('SELECT * FROM users WHERE id = 1;', true));
 ]]>
    </programlisting>
 
