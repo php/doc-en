@@ -1326,78 +1326,98 @@ string(1) "b"
    strings.
   </para>
   <simpara>
-   Given that PHP does not dictate a specific encoding for strings, one might
-   wonder how string literals are encoded. For instance, is the string
-   <literal>"á"</literal> equivalent to <literal>"\xE1"</literal> (ISO-8859-1),
-   <literal>"\xC3\xA1"</literal> (UTF-8, C form),
-   <literal>"\x61\xCC\x81"</literal> (UTF-8, D form) or any other possible
-   representation? The answer is that the string will be encoded in whatever fashion
-   it is encoded in the script file. Thus, if the script is written in
-   ISO-8859-1, the string will be encoded in ISO-8859-1 and so on. However,
-   this does not apply if Zend Multibyte is enabled; in that case, the script
-   may be written in an arbitrary encoding (which is explicitly declared or is
-   detected) and then converted to a certain internal encoding, which is then
-   the encoding that will be used for the string literals.
-   Note that there are some constraints on the encoding of the script (or on the
-   internal encoding, should Zend Multibyte be enabled) – this almost always
-   means that this encoding should be a compatible superset of ASCII, such as
-   UTF-8 or ISO-8859-1. Note, however, that state-dependent encodings where
-   the same byte values can be used in initial and non-initial shift states
-   may be problematic.
+   By default, text written directly in a string literal has the same
+   encoding as the source file. For example, in a file saved as UTF-8,
+   <literal>"á"</literal> (U+00E1) is equivalent to
+   <literal>"\xC3\xA1"</literal>. In a file saved as ISO-8859-1, the
+   same literal is equivalent to <literal>"\xE1"</literal>.
   </simpara>
+  <note>
+   <simpara>
+    UTF-8 is a common choice for PHP source files. The encoding must be
+    compatible with ASCII. Stateful encodings can cause problems if the
+    same byte has different meanings in different shift states.
+   </simpara>
+   <simpara>
+    If <link linkend="ini.zend.multibyte">Zend Multibyte</link> is enabled,
+    PHP may convert the script from its declared or detected encoding to
+    an internal encoding. In that case, string literals use the internal
+    encoding.
+   </simpara>
+  </note>
   <para>
-   Of course, in order to be useful, functions that operate on text may have to
-   make some assumptions about how the string is encoded. Unfortunately, there
-   is much variation on this matter throughout PHP’s functions:
+   The choice of function determines how PHP interprets the bytes in a string.
   </para>
   <itemizedlist>
    <listitem>
     <simpara>
-     Some functions assume that the string is encoded in some (any) single-byte
-     encoding, but they do not need to interpret those bytes as specific
-     characters. This is the case of, for instance, <function>substr</function>,
-     <function>strpos</function>, <function>strlen</function> or
-     <function>strcmp</function>. Another way to think of these functions is
-     that they operate on memory buffers, i.e., they work with bytes and byte
-     offsets.
+     <function>strlen</function>, <function>substr</function>,
+     <function>strpos</function> and <function>strcmp</function> operate
+     on bytes. For example, a byte offset passed to <function>substr</function>
+     can fall in the middle of a multibyte character.
     </simpara>
    </listitem>
    <listitem>
     <simpara>
-     Other functions receive the encoding of the string as a parameter or
-     assume a default when it's not provided. This is the case of
-     <function>htmlentities</function> and the majority of the
-     functions in the <link linkend="book.mbstring">mbstring</link> extension.
+     <function>htmlentities</function> and many functions in the
+     <link linkend="book.mbstring">mbstring</link> extension accept an
+     encoding or use a default if it is omitted. For example,
+     <function>mb_strlen</function> counts characters in UTF-8 and other
+     supported encodings.
     </simpara>
    </listitem>
    <listitem>
     <simpara>
-     Others use the current locale (see <function>setlocale</function>), but
-     operate byte-by-byte.
-    </simpara>
-   </listitem>
-   <listitem>
-    <simpara>
-     Finally, they may just assume the string is using a specific encoding,
-     usually UTF-8. This is the case of most functions in the
-     <link linkend="book.intl">intl</link> extension and in the
-     <link linkend="book.pcre">PCRE</link> extension
-     (in the last case, only when the <literal>u</literal> modifier is used).
+     Many functions in the <link linkend="book.intl">intl</link> extension
+     expect UTF-8 and provide Unicode operations such as counting grapheme
+     clusters. The <link linkend="book.pcre">PCRE</link> extension also
+     treats the pattern and subject as UTF-8 when the <literal>u</literal>
+     modifier is used.
     </simpara>
    </listitem>
   </itemizedlist>
-
-  <para>
-   Ultimately, this means writing correct programs using Unicode depends on
-   carefully avoiding functions that will not work and that most likely will
-   corrupt the data and using instead the functions that do behave correctly,
-   generally from the <link linkend="book.intl">intl</link> and
-   <link linkend="book.mbstring">mbstring</link> extensions.
-   However, using functions that can handle Unicode encodings is just the
-   beginning. No matter the functions the language provides, it is essential to
-   know the Unicode specification. For instance, a program that assumes there is
-   only uppercase and lowercase is making a wrong assumption.
-  </para>
+  <example>
+   <title>Counting bytes, Unicode code points and grapheme clusters</title>
+   <simpara>
+    The letter <literal>e</literal> followed by a combining acute accent
+    forms a single grapheme cluster. This example requires the mbstring
+    and intl extensions.
+   </simpara>
+   <programlisting role="php">
+<![CDATA[
+<?php
+$text = "e\u{0301}";
+var_dump(strlen($text));
+var_dump(mb_strlen($text, "UTF-8"));
+var_dump(grapheme_strlen($text));
+?>
+]]>
+   </programlisting>
+   &example.outputs;
+   <screen>
+<![CDATA[
+int(3)
+int(2)
+int(1)
+]]>
+   </screen>
+  </example>
+  <simpara>
+   Locale is a separate consideration. For example, <function>strcoll</function>
+   compares strings using the current locale (see <function>setlocale</function>).
+   As of PHP 8.2.0, <function>strtolower</function> converts only ASCII letters
+   and no longer depends on the locale. For locale-sensitive sorting of
+   Unicode text, the intl extension provides the ICU-based
+   <classname>Collator</classname> class.
+  </simpara>
+  <simpara>
+   Even with a known encoding, the same text can have different byte
+   representations. For example, in UTF-8, <literal>"\u{00E9}"</literal>
+   and <literal>"e\u{0301}"</literal> both represent <literal>é</literal>,
+   but <function>strcmp</function> distinguishes them. To convert both
+   strings to the same Unicode normalization form before comparing them,
+   use <methodname>Normalizer::normalize</methodname>.
+  </simpara>
  </sect2>
 </sect1><!-- end string -->
 
