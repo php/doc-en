@@ -23,7 +23,7 @@
   <informalexample>
    <programlisting role="shell">
 <![CDATA[
-docker run --rm -v "${PWD}:/app" -w /app php:8.5-cli php script.php
+docker run --rm --init -v .:/app -w /app php:8.6-cli php script.php
 ]]>
    </programlisting>
   </informalexample>
@@ -35,12 +35,14 @@ docker run --rm -v "${PWD}:/app" -w /app php:8.5-cli php script.php
    The <literal>apache</literal> variant serves the files found in
    <filename>/var/www/html</filename>. The following command serves the current
    directory on <literal>http://localhost:8080/</literal>, for the local machine
-   only.
+   only. The root URL needs an <filename>index.php</filename> or
+   <filename>index.html</filename> file. The server is stopped with
+   <command>docker stop my-website</command>.
   </simpara>
   <informalexample>
    <programlisting role="shell">
 <![CDATA[
-docker run --rm -p 127.0.0.1:8080:80 -v "${PWD}:/var/www/html" php:8.5-apache
+docker run -d --rm --name my-website -p 127.0.0.1:8080:80 -v .:/var/www/html php:8.6-apache
 ]]>
    </programlisting>
   </informalexample>
@@ -49,28 +51,31 @@ docker run --rm -p 127.0.0.1:8080:80 -v "${PWD}:/var/www/html" php:8.5-apache
  <sect1 xml:id="install.docker.extensions" annotations="chunk:false">
   <title>Adding extensions</title>
   <simpara>
-   An extension that the image does not enable can be added with the
-   <command>docker-php-ext-install</command> script that the image provides, in
-   a <filename>Dockerfile</filename>. Some extensions also need system libraries
-   to be installed first.
+   An extension shipped with the PHP sources that the image does not enable can
+   be added with the <command>docker-php-ext-install</command> script that the
+   image provides, in a <filename>Dockerfile</filename>. Some of them also need
+   system libraries to be installed first. Other extensions have to be installed
+   separately, for example with <link linkend="install.pie">PIE</link>.
   </simpara>
   <example>
    <title>A <filename>Dockerfile</filename> adding the <literal>pdo_mysql</literal> extension</title>
    <programlisting role="dockerfile">
 <![CDATA[
-FROM php:8.5-cli
+FROM php:8.6-cli
 RUN docker-php-ext-install pdo_mysql
 ]]>
    </programlisting>
   </example>
   <simpara>
-   The image is then built and used in place of the official one.
+   The image is then built and used in place of the official one. For a website,
+   the <filename>Dockerfile</filename> starts from
+   <literal>php:8.6-apache</literal> instead.
   </simpara>
   <informalexample>
    <programlisting role="shell">
 <![CDATA[
 docker build -t my-php .
-docker run --rm -v "${PWD}:/app" -w /app my-php php script.php
+docker run --rm --init -v .:/app -w /app my-php php script.php
 ]]>
    </programlisting>
   </informalexample>
@@ -92,7 +97,7 @@ docker run --rm -v "${PWD}:/app" -w /app my-php php script.php
   <informalexample>
    <programlisting role="dockerfile">
 <![CDATA[
-FROM php:8.5-cli
+FROM php:8.6-cli
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 ]]>
    </programlisting>
