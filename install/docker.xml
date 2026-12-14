@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- $Revision$ -->
+<chapter xml:id="install.docker" xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <title>Installation using Docker</title>
+
+ <simpara>
+  PHP can be run in a container, without installing it on the host system,
+  using the <link xlink:href="https://hub.docker.com/_/php">php image on
+  Docker Hub</link>. It is a Docker Official Image, maintained by the Docker
+  community. Its tags select the PHP version and the variant, such as
+  <literal>cli</literal>, <literal>fpm</literal> or <literal>apache</literal>.
+  The image page lists all of them.
+ </simpara>
+
+ <sect1 xml:id="install.docker.cli" annotations="chunk:false">
+  <title>Running a command line script</title>
+  <simpara>
+   The following command runs the file <filename>script.php</filename> of the
+   current directory with the
+   <link linkend="features.commandline">command line version of PHP</link>.
+   The container is removed once the script ends.
+  </simpara>
+  <informalexample>
+   <programlisting role="shell">
+<![CDATA[
+docker run --rm -v "${PWD}:/app" -w /app php:8.5-cli php script.php
+]]>
+   </programlisting>
+  </informalexample>
+ </sect1>
+
+ <sect1 xml:id="install.docker.apache" annotations="chunk:false">
+  <title>Serving a website with Apache</title>
+  <simpara>
+   The <literal>apache</literal> variant serves the files found in
+   <filename>/var/www/html</filename>. The following command serves the current
+   directory on <literal>http://localhost:8080/</literal>, for the local machine
+   only.
+  </simpara>
+  <informalexample>
+   <programlisting role="shell">
+<![CDATA[
+docker run --rm -p 127.0.0.1:8080:80 -v "${PWD}:/var/www/html" php:8.5-apache
+]]>
+   </programlisting>
+  </informalexample>
+ </sect1>
+
+ <sect1 xml:id="install.docker.extensions" annotations="chunk:false">
+  <title>Adding extensions</title>
+  <simpara>
+   An extension that the image does not enable can be added with the
+   <command>docker-php-ext-install</command> script that the image provides, in
+   a <filename>Dockerfile</filename>. Some extensions also need system libraries
+   to be installed first.
+  </simpara>
+  <example>
+   <title>A <filename>Dockerfile</filename> adding the <literal>pdo_mysql</literal> extension</title>
+   <programlisting role="dockerfile">
+<![CDATA[
+FROM php:8.5-cli
+RUN docker-php-ext-install pdo_mysql
+]]>
+   </programlisting>
+  </example>
+  <simpara>
+   The image is then built and used in place of the official one.
+  </simpara>
+  <informalexample>
+   <programlisting role="shell">
+<![CDATA[
+docker build -t my-php .
+docker run --rm -v "${PWD}:/app" -w /app my-php php script.php
+]]>
+   </programlisting>
+  </informalexample>
+  <simpara>
+   <link linkend="install.composer">Composer</link> is not included in the image.
+  </simpara>
+ </sect1>
+
+ <sect1 xml:id="install.docker.ini" annotations="chunk:false">
+  <title>Configuration</title>
+  <simpara>
+   The image ships <filename>php.ini-development</filename> and
+   <filename>php.ini-production</filename> in the directory given by the
+   <envar>PHP_INI_DIR</envar> environment variable, but no
+   <link linkend="configuration.file"><filename>php.ini</filename></link> is
+   used by default. One of them can be selected in the
+   <filename>Dockerfile</filename>.
+  </simpara>
+  <informalexample>
+   <programlisting role="dockerfile">
+<![CDATA[
+FROM php:8.5-cli
+RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
+]]>
+   </programlisting>
+  </informalexample>
+ </sect1>
+</chapter>
