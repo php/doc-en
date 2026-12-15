@@ -12,10 +12,19 @@
    <modifier>public</modifier> <type class="union"><type>Throwable</type><type>null</type></type><methodname>Throwable::getPrevious</methodname>
    <void/>
   </methodsynopsis>
-  <para>
-   Returns any previous Throwable (for example, one provided as the third
-   parameter to <methodname>Exception::__construct</methodname>).
-  </para>
+  <simpara>
+   Returns the previous <exceptionname>Throwable</exceptionname>, if any. It can be
+   provided to <methodname>Exception::__construct</methodname> or
+   <methodname>Error::__construct</methodname>, or linked automatically by PHP.
+  </simpara>
+  <simpara>
+   For example, if a <link linkend="language.oop5.decon.destructor">destructor</link>
+   throws a new <exceptionname>Throwable</exceptionname> while the stack is unwinding,
+   PHP propagates the new throwable and adds the pending throwable to its chain.
+   If the new throwable already has a previous throwable, PHP appends the pending
+   throwable to the end of the chain. For chaining in a &finally; block, see
+   <link linkend="control-structures.finally">finally</link>.
+  </simpara>
  </refsect1>
 
  <refsect1 role="parameters">
@@ -29,6 +38,45 @@
    Returns the previous <classname>Throwable</classname> if available, or
    &null; otherwise.
   </para>
+ </refsect1>
+
+ <refsect1 role="examples">
+  &reftitle.examples;
+  <example>
+   <title>Chaining a throwable during stack unwinding</title>
+   <programlisting role="php">
+<![CDATA[
+<?php
+class Cleanup
+{
+    public function __destruct()
+    {
+        throw new Error('Cleanup failed');
+    }
+}
+
+function run(): void
+{
+    $cleanup = new Cleanup();
+    throw new Exception('Operation failed');
+}
+
+try {
+    run();
+} catch (Throwable $e) {
+    echo $e->getMessage(), PHP_EOL;
+    echo $e->getPrevious()->getMessage(), PHP_EOL;
+}
+]]>
+   </programlisting>
+   &example.outputs;
+   <screen>
+<![CDATA[
+Cleanup failed
+Operation failed
+]]>
+   </screen>
+  </example>
  </refsect1>
 
  <refsect1 role="seealso">
