@@ -354,17 +354,17 @@ a: (refcount=2, is_ref=1)=array (
     <link xlink:href="&url.gc-paper;">Concurrent Cycle Collection in Reference Counted Systems</link>
     paper which addresses that issue.
    </simpara>
-   <para>
+   <simpara>
     A full explanation of how the algorithm works would be slightly beyond the
     scope of this section, but the basics are explained here. First of all,
     we have to establish a few ground rules. If a refcount is increased, it's
     still in use and therefore, not garbage. If the refcount is decreased and
     hits zero, the zval can be freed. This means that garbage cycles can only
     be created when a refcount argument is decreased to a non-zero value.
-    Secondly, in a garbage cycle, it is possible to discover which parts are
-    garbage by checking whether it is possible to decrease their refcount by
-    one, and then checking which of the zvals have a refcount of zero.
-   </para>
+    To look for garbage cycles, the algorithm temporarily subtracts the
+    references within the graph it is examining, then checks the resulting
+    refcounts.
+   </simpara>
    <para>
      <mediaobject>
       <alt>Garbage collection algorithm</alt>
@@ -381,10 +381,11 @@ a: (refcount=2, is_ref=1)=array (
     the root buffer is full does the collection mechanism start for all the
     different zvals inside. See step A in the figure above.
    </para>
-   <para>
-    In step B, the algorithm runs a depth-first search on all possible roots
-    to decrease by one the refcounts of each zval it finds, making sure not to
-    decrease a refcount on the same zval twice (by marking them as "grey"). In
+   <simpara>
+    In step B, the algorithm runs a depth-first search from all possible roots.
+    It marks each visited node "grey" so that its outgoing references are
+    processed only once. For each reference the search accounts for, it decreases
+    the target node's refcount by one, even if the target is already grey. In
     step C, the algorithm again runs a depth-first search from each root node,
     to check the refcount of each zval again. If it finds that the refcount is
     zero, the zval is marked "white" (blue in the figure). If it's larger than
@@ -393,7 +394,7 @@ a: (refcount=2, is_ref=1)=array (
     step (D), the algorithm walks over the root buffer removing the zval roots
     from there, and meanwhile, checks which zvals have been marked "white" in
     the previous step. Every zval marked as "white" will be freed.
-   </para>
+   </simpara>
    <para>
     Now that you have a basic understanding of how the algorithm works, we
     will look back at how this integrates with PHP. By default, PHP's garbage
