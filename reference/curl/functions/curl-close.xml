@@ -17,11 +17,21 @@
    <type>void</type><methodname>curl_close</methodname>
    <methodparam><type>CurlHandle</type><parameter>handle</parameter></methodparam>
   </methodsynopsis>
-  &note.resource-migration-8.0-dead-function;
-  <para>
-   Closes a cURL session and frees all resources.  The cURL handle,
-   <parameter>handle</parameter>, is also deleted.
-  </para>
+  <simpara>
+   Prior to PHP 8.0.0, this function closed the cURL resource.
+   As of PHP 8.0.0, it does not close the handle or free its resources.
+  </simpara>
+  <simpara>
+   PHP releases the underlying cURL handle when its <classname>CurlHandle</classname>
+   object is destroyed. To release the object, remove all references to it.
+   Use <function>unset</function> to remove a reference held by a variable,
+   and <function>curl_multi_remove_handle</function> to remove a reference
+   held by a <classname>CurlMultiHandle</classname>.
+  </simpara>
+  <simpara>
+   For successive transfers, reuse the same handle with <function>curl_exec</function>
+   when possible. This allows cURL to reuse existing connections.
+  </simpara>
  </refsect1>
 
  <refsect1 role="parameters">
@@ -73,22 +83,15 @@
   &reftitle.examples;
   <para>
    <example>
-    <title>Initializing a new cURL session and fetching a web page</title>
+    <title>Releasing a cURL handle as of PHP 8.0.0</title>
     <programlisting role="php">
 <![CDATA[
 <?php
-// create a new cURL resource
-$ch = curl_init();
+$handle = curl_init();
+$alias = $handle;
 
-// set URL and other appropriate options
-curl_setopt($ch, CURLOPT_URL, "http://www.example.com/");
-curl_setopt($ch, CURLOPT_HEADER, 0);
-
-// grab URL and pass it to the browser
-curl_exec($ch);
-
-// close cURL resource, and free up system resources
-curl_close($ch);
+unset($handle); // The handle remains available through $alias.
+unset($alias);  // PHP releases the handle when its last reference is removed.
 ?>
 ]]>
     </programlisting>
