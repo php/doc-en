@@ -18,30 +18,39 @@
    <section xml:id="ref.pdo-firebird.transactions">
     <title>Transactions</title>
     <para>
-     Firebird has no autocommit mode of its own, so PDO_FIREBIRD emulates it.
+     PDO_FIREBIRD emulates autocommit mode.
      While <constant>PDO::ATTR_AUTOCOMMIT</constant> is enabled (the default),
      a read committed transaction is started when the connection is opened,
      and it is committed with <literal>COMMIT RETAIN</literal> after each
      statement. The same transaction therefore stays active until the
      connection is closed or <methodname>PDO::beginTransaction</methodname> is
-     called. Long-lived connections, such as persistent connections or long
-     running scripts, keep this transaction open, which can delay the garbage
+     called, and a new one is started after
+     <methodname>PDO::commit</methodname> or <methodname>PDO::rollBack</methodname>.
+     Long-lived connections, such as persistent connections or long-running
+     scripts, keep this transaction open, which can delay the garbage
      collection of old record versions in the database.
     </para>
     <para>
      If <constant>PDO::ATTR_AUTOCOMMIT</constant> is set to &false;, no
      transaction is started implicitly, and every statement must be executed
-     inside a transaction started with <methodname>PDO::beginTransaction</methodname>.
+     inside a transaction started with <methodname>PDO::beginTransaction</methodname>;
+     otherwise, it fails.
     </para>
     <para>
-     The isolation level and the access mode of transactions started with
-     <methodname>PDO::beginTransaction</methodname> are set with the
-     <constant>Pdo\Firebird::TRANSACTION_ISOLATION_LEVEL</constant> and
-     <constant>Pdo\Firebird::WRITABLE_TRANSACTION</constant> attributes.
+     The isolation level of transactions started with
+     <methodname>PDO::beginTransaction</methodname> is set with the
+     <constant>Pdo\Firebird::TRANSACTION_ISOLATION_LEVEL</constant> attribute.
+     The <constant>Pdo\Firebird::WRITABLE_TRANSACTION</constant> attribute
+     sets whether transactions are read-write or read-only; unlike the
+     isolation level, it also applies to the transaction used in autocommit
+     mode.
+    </para>
+    <para>
      Transaction control statements such as <literal>SET TRANSACTION</literal>,
      <literal>COMMIT</literal> or <literal>ROLLBACK</literal> must not be
-     executed with <methodname>PDO::exec</methodname> or
-     <methodname>PDO::query</methodname>.
+     executed as SQL statements. Use <methodname>PDO::beginTransaction</methodname>,
+     <methodname>PDO::commit</methodname> and <methodname>PDO::rollBack</methodname>
+     instead.
     </para>
     <warning>
      <simpara>
@@ -82,7 +91,8 @@ try {
     <example>
      <title>Read-only snapshot transaction</title>
      <simpara>
-      These attributes cannot be changed while a transaction is open. Available as of PHP 8.4.0.
+      As of PHP 8.4.0, the attributes can be set before the transaction is
+      started; they cannot be changed while a transaction is open.
      </simpara>
      <programlisting role="php">
 <![CDATA[
@@ -96,6 +106,9 @@ $pdo->beginTransaction();
 $count = $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
 $total = $pdo->query('SELECT SUM(total) FROM orders')->fetchColumn();
 $pdo->commit();
+
+// Restore the default, which also applies to statements run in autocommit mode
+$pdo->setAttribute(Pdo\Firebird::WRITABLE_TRANSACTION, true);
 
 var_dump($count, $total);
 ?>
