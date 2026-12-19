@@ -53,6 +53,92 @@
       &false; when transactions are used.
      </simpara>
     </warning>
+    <example>
+     <title>Committing or rolling back a transaction</title>
+     <programlisting role="php">
+<![CDATA[
+<?php
+$pdo = new PDO('firebird:dbname=localhost:/var/lib/firebird/data/test.fdb', 'user', 'password', [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+]);
+
+$pdo->beginTransaction();
+try {
+    $debit = $pdo->prepare('UPDATE accounts SET balance = balance - :amount WHERE id = :id');
+    $debit->execute(['amount' => 30, 'id' => 1]);
+
+    $credit = $pdo->prepare('UPDATE accounts SET balance = balance + :amount WHERE id = :id');
+    $credit->execute(['amount' => 30, 'id' => 2]);
+
+    $pdo->commit();
+} catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;
+}
+?>
+]]>
+     </programlisting>
+    </example>
+    <example>
+     <title>Read-only snapshot transaction</title>
+     <simpara>
+      These attributes cannot be changed while a transaction is open. Available as of PHP 8.4.0.
+     </simpara>
+     <programlisting role="php">
+<![CDATA[
+<?php
+// Every query in the transaction sees the database as it was when the
+// transaction started, and any write fails.
+$pdo->setAttribute(Pdo\Firebird::TRANSACTION_ISOLATION_LEVEL, Pdo\Firebird::REPEATABLE_READ);
+$pdo->setAttribute(Pdo\Firebird::WRITABLE_TRANSACTION, false);
+
+$pdo->beginTransaction();
+$count = $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
+$total = $pdo->query('SELECT SUM(total) FROM orders')->fetchColumn();
+$pdo->commit();
+
+var_dump($count, $total);
+?>
+]]>
+     </programlisting>
+     &example.outputs.similar;
+     <screen>
+<![CDATA[
+int(2)
+string(5) "30.50"
+]]>
+     </screen>
+    </example>
+    <example>
+     <title>Disabling autocommit</title>
+     <programlisting role="php">
+<![CDATA[
+<?php
+$pdo = new PDO('firebird:dbname=localhost:/var/lib/firebird/data/test.fdb', 'user', 'password', [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_AUTOCOMMIT => false,
+]);
+
+$pdo->beginTransaction();
+$pdo->exec('UPDATE orders SET total = total * 2');
+$pdo->rollBack();
+
+// No transaction is active here, so this statement fails
+try {
+    $pdo->query('SELECT COUNT(*) FROM orders');
+} catch (PDOException $e) {
+    echo $e->getMessage(), PHP_EOL;
+}
+?>
+]]>
+     </programlisting>
+     &example.outputs.similar;
+     <screen>
+<![CDATA[
+SQLSTATE[08003]: Connection does not exist: -901 invalid transaction handle (expecting explicit transaction start)
+]]>
+     </screen>
+    </example>
    </section>
    &reference.pdo-firebird.configure;
    &reference.pdo-firebird.constants;
