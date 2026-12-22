@@ -33,7 +33,8 @@
     <term><parameter>length</parameter></term>
     <listitem>
      <simpara>
-      <type>int</type>; The length of the password hash to generate, in bytes.
+      <type>int</type>; The length of the derived key to generate, in bytes.
+      Must be greater than 0.
      </simpara>
     </listitem>
    </varlistentry>
@@ -41,7 +42,8 @@
     <term><parameter>password</parameter></term>
     <listitem>
      <simpara>
-      <type>string</type>; The password to generate a hash for.
+      <type>string</type>; The password to derive the key from.
+      An empty password is allowed, but emits a warning.
      </simpara>
     </listitem>
    </varlistentry>
@@ -49,7 +51,7 @@
     <term><parameter>salt</parameter></term>
     <listitem>
      <simpara>
-      A salt to add to the password before hashing. The salt should be unpredictable, ideally generated from a good random number source such as <function>random_bytes</function>, and have a length of exactly <constant>SODIUM_CRYPTO_PWHASH_SALTBYTES</constant> bytes.
+      A salt to add to the password before hashing. The salt should be unpredictable, ideally generated from a good random number source such as <function>random_bytes</function>, and have a length of exactly <link linkend="constant.sodium-crypto-pwhash-saltbytes"><constant>SODIUM_CRYPTO_PWHASH_SALTBYTES</constant></link> (16) bytes.
      </simpara>
     </listitem>
    </varlistentry>
@@ -57,7 +59,7 @@
     <term><parameter>opslimit</parameter></term>
     <listitem>
      <simpara>
-      Represents a maximum amount of computations to perform. Raising this number will make the function require more CPU cycles to compute a key. There are some constants available to set the operations limit to appropriate values depending on intended use, in order of strength: <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_MODERATE</constant> and <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_SENSITIVE</constant>.
+      Represents a maximum amount of computations to perform. Raising this number will make the function require more CPU cycles to compute a key. Must be greater than or equal to the minimum supported value (currently 1). There are some constants available to set the operations limit to appropriate values depending on intended use, in order of strength: <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_MODERATE</constant> and <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_SENSITIVE</constant>.
      </simpara>
     </listitem>
    </varlistentry>
@@ -65,7 +67,7 @@
     <term><parameter>memlimit</parameter></term>
     <listitem>
      <simpara>
-      The maximum amount of RAM that the function will use, in bytes. There are constants to help you choose an appropriate value, in order of size: <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE</constant>, and <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_SENSITIVE</constant>. Typically these should be paired with the matching <parameter>opslimit</parameter> values.
+      The maximum amount of RAM that the function will use, in bytes. Must be greater than or equal to the minimum supported value (currently 8192 bytes). There are constants to help you choose an appropriate value, in order of size: <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE</constant>, and <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_SENSITIVE</constant>. Typically these should be paired with the matching <parameter>opslimit</parameter> values.
      </simpara>
     </listitem>
    </varlistentry>
@@ -73,7 +75,12 @@
     <term><parameter>algo</parameter></term>
     <listitem>
      <simpara>
-      <type>int</type> A number indicating the hash algorithm to use. By default <constant>SODIUM_CRYPTO_PWHASH_ALG_DEFAULT</constant> (the currently recommended algorithm, which can change from one version of libsodium to another), or explicitly using <constant>SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13</constant>, representing the Argon2id algorithm version 1.3.
+      <type>int</type> A number indicating the hash algorithm to use.
+      Must be one of <constant>SODIUM_CRYPTO_PWHASH_ALG_ARGON2I13</constant>,
+      <constant>SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13</constant> or
+      <constant>SODIUM_CRYPTO_PWHASH_ALG_DEFAULT</constant>
+      (the currently recommended algorithm, which can change from one version of libsodium to another).
+      By default <constant>SODIUM_CRYPTO_PWHASH_ALG_DEFAULT</constant> is used.
      </simpara>
     </listitem>
    </varlistentry>
@@ -83,8 +90,45 @@
  <refsect1 role="returnvalues">
   &reftitle.returnvalues;
   <simpara>
-   Returns the derived key. The return value is a binary string of the hash, not an ASCII-encoded representation, and does not contain additional information about the parameters used to create the hash, so you will need to keep that information if you are ever going to verify the password in future. Use <function>sodium_crypto_pwhash_str</function> to avoid needing to do all that.
+   Returns the derived key, as a raw binary string of exactly
+   <parameter>length</parameter> bytes. The return value is a binary string
+   of the hash, not an ASCII-encoded representation, and does not contain
+   additional information about the parameters used to create the hash, so
+   you will need to keep that information if you are ever going to verify
+   the password in future. Use <function>sodium_crypto_pwhash_str</function> to avoid needing to do all that.
   </simpara>
+ </refsect1>
+
+ <refsect1 role="errors">
+  &reftitle.errors;
+  <itemizedlist>
+   <listitem>
+    <simpara>
+     Throws a <exceptionname>ValueError</exceptionname> if
+     <parameter>length</parameter> is less than or equal to 0.
+    </simpara>
+   </listitem>
+   <listitem>
+    <simpara>
+     Throws a <exceptionname>ValueError</exceptionname> if
+     <parameter>salt</parameter> is not
+     <constant>SODIUM_CRYPTO_PWHASH_SALTBYTES</constant> bytes long.
+    </simpara>
+   </listitem>
+   <listitem>
+    <simpara>
+     Throws a <exceptionname>ValueError</exceptionname> if
+     <parameter>opslimit</parameter> or <parameter>memlimit</parameter> is
+     less than or equal to 0, or below the minimum supported value.
+    </simpara>
+   </listitem>
+   <listitem>
+    <simpara>
+     Throws a <exceptionname>SodiumException</exceptionname> if
+     <parameter>algo</parameter> is not a supported algorithm.
+    </simpara>
+   </listitem>
+  </itemizedlist>
  </refsect1>
  <refsect1 role="examples">
   &reftitle.examples;
