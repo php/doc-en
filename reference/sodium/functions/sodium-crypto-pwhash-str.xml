@@ -27,6 +27,7 @@ Uses a CPU- and memory-hard hash algorithm along with a randomly-generated salt,
     <listitem>
      <simpara>
       <type>string</type>; The password to generate a hash for.
+      An empty password is allowed, but emits a warning.
      </simpara>
     </listitem>
    </varlistentry>
@@ -34,7 +35,7 @@ Uses a CPU- and memory-hard hash algorithm along with a randomly-generated salt,
     <term><parameter>opslimit</parameter></term>
     <listitem>
      <simpara>
-      Represents a maximum amount of computations to perform. Raising this number will make the function require more CPU cycles to compute a key. There are constants available to set the operations limit to appropriate values depending on intended use, in order of strength: <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_MODERATE</constant> and <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_SENSITIVE</constant>.
+      Represents a maximum amount of computations to perform. Raising this number will make the function require more CPU cycles to compute a key. Must be greater than or equal to the minimum supported value (currently 1). There are constants available to set the operations limit to appropriate values depending on intended use, in order of strength: <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_MODERATE</constant> and <constant>SODIUM_CRYPTO_PWHASH_OPSLIMIT_SENSITIVE</constant>.
      </simpara>
     </listitem>
    </varlistentry>
@@ -42,7 +43,7 @@ Uses a CPU- and memory-hard hash algorithm along with a randomly-generated salt,
     <term><parameter>memlimit</parameter></term>
     <listitem>
      <simpara>
-      The maximum amount of RAM that the function will use, in bytes. There are constants to help you choose an appropriate value, in order of size: <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE</constant>, and <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_SENSITIVE</constant>. Typically these should be paired with the matching opslimit values.
+      The maximum amount of RAM that the function will use, in bytes. Must be greater than or equal to the minimum supported value (currently 8192 bytes). There are constants to help you choose an appropriate value, in order of size: <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE</constant>, <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE</constant>, and <constant>SODIUM_CRYPTO_PWHASH_MEMLIMIT_SENSITIVE</constant>. Typically these should be paired with the matching opslimit values.
      </simpara>
     </listitem>
    </varlistentry>
@@ -52,7 +53,9 @@ Uses a CPU- and memory-hard hash algorithm along with a randomly-generated salt,
  <refsect1 role="returnvalues">
   &reftitle.returnvalues;
   <simpara>
-   Returns the hashed password.
+   Returns the hashed password, as an ASCII string (with no NUL bytes).
+   It is at most 127 bytes long; with the current Argon2id format and
+   the interactive parameters it is 97 bytes.
   </simpara>
   <simpara>
    In order to produce the same password hash from the same password, the same values for <parameter>opslimit</parameter> and <parameter>memlimit</parameter> must be used. These are embedded within the generated hash, so
@@ -60,6 +63,49 @@ Uses a CPU- and memory-hard hash algorithm along with a randomly-generated salt,
    the <function>sodium_crypto_pwhash_str_verify</function> function to verify the hash without
    needing separate storage for the other parameters.
   </simpara>
+ </refsect1>
+
+ <refsect1 role="errors">
+  &reftitle.errors;
+  <itemizedlist>
+   <listitem>
+    <simpara>
+     Throws a <exceptionname>ValueError</exceptionname> if
+     <parameter>opslimit</parameter> or <parameter>memlimit</parameter> is
+     less than or equal to 0, or below the minimum supported value.
+    </simpara>
+   </listitem>
+   <listitem>
+    <simpara>
+     Throws a <exceptionname>SodiumException</exceptionname> if the hash
+     cannot be computed, for example if there is not enough memory available.
+    </simpara>
+   </listitem>
+  </itemizedlist>
+ </refsect1>
+
+ <refsect1 role="changelog">
+  &reftitle.changelog;
+  <informaltable>
+   <tgroup cols="2">
+    <thead>
+     <row>
+      <entry>&Version;</entry>
+      <entry>&Description;</entry>
+     </row>
+    </thead>
+    <tbody>
+     <row>
+      <entry>8.6.0</entry>
+      <entry>
+       A <exceptionname>ValueError</exceptionname> is now thrown when an
+       argument is out of range. Previously, a
+       <exceptionname>SodiumException</exceptionname> was thrown.
+      </entry>
+     </row>
+    </tbody>
+   </tgroup>
+  </informaltable>
  </refsect1>
 
   <refsect1 role="examples">
