@@ -216,6 +216,16 @@
       <simpara>
        Defaults to &null;.
       </simpara>
+      <caution>
+       <simpara>
+        With the default value, the wrapper may extract a different host from
+        a URL than <classname>Uri\WhatWg\Url</classname> does. When the host
+        of a URL is checked with <classname>Uri\Rfc3986\Uri</classname> or
+        <classname>Uri\WhatWg\Url</classname> before the URL is fetched, set
+        this option to the same class, so that the wrapper extracts the same
+        host.
+       </simpara>
+      </caution>
      </listitem>
     </varlistentry>
    </variablelist>
@@ -322,6 +332,38 @@ $context = stream_context_create([
 ]);
 
 $result = file_get_contents('http://example.com/', false, $context);
+]]>
+   </programlisting>
+  </example>
+  <example xml:id="context.http.example-uri-parser-class">
+   <title>Fetch a URL with the parser that was used to check its host</title>
+   <simpara>
+    <classname>Uri\WhatWg\Url</classname> treats the backslash as the end of
+    the host, whereas the default parser takes the host after the
+    <literal>@</literal>. With <parameter>uri_parser_class</parameter>, the
+    request is sent to <literal>allowed.example</literal>; without it, it
+    would be sent to <literal>other.example</literal>.
+   </simpara>
+   <programlisting role="php">
+<![CDATA[
+<?php
+
+$input = 'http://allowed.example\@other.example/';
+
+$url = new \Uri\WhatWg\Url($input);
+var_dump($url->getAsciiHost());            // string(15) "allowed.example"
+var_dump(parse_url($input, PHP_URL_HOST)); // string(13) "other.example"
+
+if ($url->getAsciiHost() === 'allowed.example') {
+    $context = stream_context_create([
+        'http' => [
+            'uri_parser_class' => \Uri\WhatWg\Url::class,
+        ],
+    ]);
+
+    $result = file_get_contents($input, false, $context);
+}
+?>
 ]]>
    </programlisting>
   </example>
