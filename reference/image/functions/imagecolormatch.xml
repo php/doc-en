@@ -3,7 +3,7 @@
 <refentry xml:id="function.imagecolormatch" xmlns="http://docbook.org/ns/docbook">
  <refnamediv>
   <refname>imagecolormatch</refname>
-  <refpurpose>Makes the colors of the palette version of an image more closely match the true color version</refpurpose>
+  <refpurpose>Adjusts the palette of an image to match a true color version of it</refpurpose>
  </refnamediv>
  <refsect1 role="description">
   &reftitle.description;
@@ -12,9 +12,16 @@
    <methodparam><type>GdImage</type><parameter>image1</parameter></methodparam>
    <methodparam><type>GdImage</type><parameter>image2</parameter></methodparam>
   </methodsynopsis>
-  <para>
-   Makes the colors of the palette version of an image more closely match the true color version.
-  </para>
+  <simpara>
+   Replaces each color in the palette of <parameter>image2</parameter> with the
+   average color of the pixels of <parameter>image1</parameter> at the positions
+   where <parameter>image2</parameter> uses that color.
+  </simpara>
+  <simpara>
+   Only the palette of <parameter>image2</parameter> is modified: its pixels keep
+   the same palette index, and palette colors that no pixel uses are left
+   unchanged.
+  </simpara>
  </refsect1>
  <refsect1 role="parameters">
   &reftitle.parameters;
@@ -47,6 +54,19 @@
   </para>
  </refsect1>
 
+ <refsect1 role="errors">
+  &reftitle.errors;
+  <simpara>
+   A <exceptionname>ValueError</exceptionname> is thrown if:
+  </simpara>
+  <simplelist>
+   <member><parameter>image1</parameter> is not a true color image</member>
+   <member><parameter>image2</parameter> is not a palette image</member>
+   <member><parameter>image1</parameter> and <parameter>image2</parameter> do not have the same size</member>
+   <member><parameter>image2</parameter> has no allocated color</member>
+  </simplelist>
+ </refsect1>
+
  <refsect1 role="changelog">
   &reftitle.changelog;
   <informaltable>
@@ -58,6 +78,15 @@
      </row>
     </thead>
     <tbody>
+     <row>
+      <entry>8.0.0</entry>
+      <entry>
+       A <exceptionname>ValueError</exceptionname> is now thrown if the images
+       are not of the expected type or size, or if <parameter>image2</parameter>
+       has no allocated color. Previously, an <constant>E_WARNING</constant> was
+       emitted and &false; was returned.
+      </entry>
+     </row>
      <row>
       <entry>8.0.0</entry>
       <entry>
@@ -78,29 +107,41 @@
    <programlisting role="php">
 <![CDATA[
 <?php
-// Setup the true color and palette images
-$im1 = imagecreatefrompng('./gdlogo.png');
-$im2 = imagecreate(imagesx($im1), imagesy($im1));
+$trueColorImage = imagecreatetruecolor(2, 1);
+imagesetpixel($trueColorImage, 0, 0, 0xFF0000);
+imagesetpixel($trueColorImage, 1, 0, 0x640000);
 
-// Add some colors to $im2
-$colors   = Array();
-$colors[] = imagecolorallocate($im2, 255, 36, 74);
-$colors[] = imagecolorallocate($im2, 40, 0, 240);
-$colors[] = imagecolorallocate($im2, 82, 100, 255);
-$colors[] = imagecolorallocate($im2, 84, 63, 44);
+// Both pixels of the palette image use its only color, blue
+$paletteImage = imagecreate(2, 1);
+imagecolorallocate($paletteImage, 0, 0, 255);
 
-// Match these colors with the true color image
-imagecolormatch($im1, $im2);
-?>
+imagecolormatch($trueColorImage, $paletteImage);
+
+// Blue is replaced with the average of the two reds
+print_r(imagecolorsforindex($paletteImage, 0));
 ]]>
    </programlisting>
+   &example.outputs;
+   <screen>
+<![CDATA[
+Array
+(
+    [red] => 177
+    [green] => 0
+    [blue] => 0
+    [alpha] => 0
+)
+]]>
+   </screen>
   </example>
  </refsect1>
 
  <refsect1 role="seealso">
   &reftitle.seealso;
   <simplelist>
+   <member><function>imagecolorset</function></member>
    <member><function>imagecreatetruecolor</function></member>
+   <member><function>imagetruecolortopalette</function></member>
   </simplelist>
  </refsect1>
 </refentry>
