@@ -22,12 +22,12 @@
      While <constant>PDO::ATTR_AUTOCOMMIT</constant> is enabled (the default),
      a read committed transaction is started when the connection is opened,
      and it is committed with <literal>COMMIT RETAIN</literal> after each
-     statement. The same transaction therefore stays active until the
-     connection is closed or <methodname>PDO::beginTransaction</methodname> is
-     called, and a new one is started after
+     statement. A transaction therefore always stays open until the
+     connection is closed. <methodname>PDO::beginTransaction</methodname> ends
+     the one used in autocommit mode, and a new one is started after
      <methodname>PDO::commit</methodname> or <methodname>PDO::rollBack</methodname>.
      Long-lived connections, such as persistent connections or long-running
-     scripts, keep this transaction open, which can delay the garbage
+     scripts, therefore keep a transaction open, which can delay the garbage
      collection of old record versions in the database.
     </simpara>
     <simpara>
@@ -46,20 +46,23 @@
      mode.
     </simpara>
     <simpara>
-     Transaction control statements such as <literal>SET TRANSACTION</literal>,
-     <literal>COMMIT</literal> or <literal>ROLLBACK</literal> must not be
-     executed as SQL statements. Use <methodname>PDO::beginTransaction</methodname>,
+     The <literal>SET TRANSACTION</literal>, <literal>COMMIT</literal> and
+     <literal>ROLLBACK</literal> statements must not be executed as SQL
+     statements. Use <methodname>PDO::beginTransaction</methodname>,
      <methodname>PDO::commit</methodname> and <methodname>PDO::rollBack</methodname>
-     instead.
+     instead. Savepoints (<literal>SAVEPOINT</literal>,
+     <literal>ROLLBACK TO SAVEPOINT</literal> and
+     <literal>RELEASE SAVEPOINT</literal>) can be used inside a transaction.
     </simpara>
     <warning>
      <simpara>
-      Prior to PHP 8.4.0, statements executed after
-      <methodname>PDO::beginTransaction</methodname> were still committed after
-      each statement while <constant>PDO::ATTR_AUTOCOMMIT</constant> was
-      enabled, so <methodname>PDO::rollBack</methodname> did not undo them.
-      On those versions, set <constant>PDO::ATTR_AUTOCOMMIT</constant> to
-      &false; when transactions are used.
+      Prior to PHP 8.4.0, the transaction used in autocommit mode was started
+      by the first statement, with the snapshot isolation level.
+      <methodname>PDO::beginTransaction</methodname> then failed if a statement
+      had already been executed. Statements executed after it were still
+      committed one by one, so <methodname>PDO::rollBack</methodname> did not
+      undo them. On those versions, set <constant>PDO::ATTR_AUTOCOMMIT</constant>
+      to &false; when transactions are used.
      </simpara>
     </warning>
     <example>
