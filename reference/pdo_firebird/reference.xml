@@ -161,6 +161,214 @@ SQLSTATE[HY000]: General error: -901 invalid transaction handle (expecting expli
      </screen>
     </example>
    </section>
+   <section xml:id="ref.pdo-firebird.types">
+    <title>Data types</title>
+    <simpara>
+     Column values are returned as the following PHP types:
+    </simpara>
+    <informaltable>
+     <tgroup cols="2">
+      <thead>
+       <row>
+        <entry>Firebird type</entry>
+        <entry>PHP type</entry>
+       </row>
+      </thead>
+      <tbody>
+       <row>
+        <entry><literal>SMALLINT</literal>, <literal>INTEGER</literal>, <literal>BIGINT</literal></entry>
+        <entry><type>int</type> (<literal>BIGINT</literal> is returned as a <type>string</type> on 32-bit platforms)</entry>
+       </row>
+       <row>
+        <entry><literal>NUMERIC</literal>, <literal>DECIMAL</literal></entry>
+        <entry><type>string</type>, formatted with the declared scale (for example <literal>"12.50"</literal> for <literal>NUMERIC(9,2)</literal>).
+         With a scale of 0, the value is returned like the integer type used to store it (<literal>SMALLINT</literal>, <literal>INTEGER</literal>, <literal>BIGINT</literal> or <literal>INT128</literal>)</entry>
+       </row>
+       <row>
+        <entry><literal>FLOAT</literal>, <literal>DOUBLE PRECISION</literal></entry>
+        <entry><type>string</type></entry>
+       </row>
+       <row>
+        <entry><literal>BOOLEAN</literal></entry>
+        <entry><type>bool</type></entry>
+       </row>
+       <row>
+        <entry><literal>DATE</literal>, <literal>TIME</literal>, <literal>TIMESTAMP</literal></entry>
+        <entry><type>string</type>, formatted according to <constant>Pdo\Firebird::ATTR_DATE_FORMAT</constant>, <constant>Pdo\Firebird::ATTR_TIME_FORMAT</constant> and <constant>Pdo\Firebird::ATTR_TIMESTAMP_FORMAT</constant></entry>
+       </row>
+       <row>
+        <entry><literal>TIME WITH TIME ZONE</literal>, <literal>TIMESTAMP WITH TIME ZONE</literal></entry>
+        <entry><type>string</type>, formatted according to <constant>Pdo\Firebird::ATTR_TIME_FORMAT</constant> and <constant>Pdo\Firebird::ATTR_TIMESTAMP_FORMAT</constant>
+         and followed by the time zone name or offset, for example
+         <literal>"2026-12-18 13:14:15 America/Sao_Paulo"</literal>.
+         The client library uses ICU to decode time zone names; if ICU is not
+         available on the client, the value is returned in UTC followed by
+         <literal>GMT*</literal></entry>
+       </row>
+       <row>
+        <entry><literal>INT128</literal>, <literal>NUMERIC</literal> and <literal>DECIMAL</literal> with a precision greater than 18, <literal>DECFLOAT</literal></entry>
+        <entry><type>string</type></entry>
+       </row>
+       <row>
+        <entry><literal>CHAR</literal>, <literal>VARCHAR</literal></entry>
+        <entry><type>string</type> (<literal>CHAR</literal> values are padded with spaces to the declared length)</entry>
+       </row>
+       <row>
+        <entry><literal>BLOB</literal></entry>
+        <entry><type>string</type>; the whole value is read into memory</entry>
+       </row>
+      </tbody>
+     </tgroup>
+    </informaltable>
+    <simpara>
+     In databases created with dialect 1, <literal>NUMERIC</literal> and
+     <literal>DECIMAL</literal> columns with a precision greater than 9 are
+     stored as <literal>DOUBLE PRECISION</literal>. Their values are returned
+     as strings formatted with the declared scale, also when the scale is 0.
+    </simpara>
+   </section>
+
+   <section xml:id="ref.pdo-firebird.notes">
+    <title>Driver notes</title>
+    <itemizedlist>
+     <listitem>
+      <simpara>
+       <methodname>PDO::lastInsertId</methodname> is not supported and fails
+       with the SQLSTATE <literal>IM001</literal>. Use
+       <literal>INSERT ... RETURNING</literal> to get generated values, as shown
+       in the examples below.
+      </simpara>
+     </listitem>
+     <listitem>
+      <simpara>
+       Firebird only supports positional parameters, so named parameters
+       (<literal>:name</literal>) are rewritten to <literal>?</literal> by the
+       driver. Parameter markers inside comments and string literals are
+       ignored, and named parameters can be used in the input parameter
+       declaration of <literal>EXECUTE BLOCK</literal>.
+      </simpara>
+     </listitem>
+     <listitem>
+      <simpara>
+       For errors returned by statements, the second element of
+       <methodname>PDO::errorInfo</methodname> and
+       <methodname>PDOStatement::errorInfo</methodname> is the Firebird
+       <literal>SQLCODE</literal>. When the connection fails, the code of the
+       <exceptionname>PDOException</exceptionname> is the Firebird error code
+       (<literal>GDSCODE</literal>).
+      </simpara>
+     </listitem>
+     <listitem>
+      <simpara>
+       The driver also supports the generic attributes
+       <constant>PDO::ATTR_FETCH_TABLE_NAMES</constant>,
+       <constant>PDO::ATTR_SERVER_VERSION</constant>,
+       <constant>PDO::ATTR_SERVER_INFO</constant>,
+       <constant>PDO::ATTR_CLIENT_VERSION</constant>,
+       <constant>PDO::ATTR_CONNECTION_STATUS</constant>
+       and, for statements, <constant>PDO::ATTR_CURSOR_NAME</constant>.
+      </simpara>
+     </listitem>
+    </itemizedlist>
+   </section>
+
+   <section xml:id="ref.pdo-firebird.examples">
+    <title>Examples</title>
+    <example>
+     <title>Running a prepared query</title>
+     <simpara>
+      Unquoted identifiers are stored in upper case by Firebird, so the column
+      names in the result are upper case unless <constant>PDO::ATTR_CASE</constant>
+      is set.
+     </simpara>
+     <programlisting role="php">
+<![CDATA[
+<?php
+$stmt = $pdo->prepare('SELECT id, name FROM customers WHERE city = :city ORDER BY id');
+$stmt->execute(['city' => 'Lisbon']);
+
+foreach ($stmt as $row) {
+    echo $row['ID'], ': ', $row['NAME'], PHP_EOL;
+}
+?>
+]]>
+     </programlisting>
+     &example.outputs.similar;
+     <screen>
+<![CDATA[
+1: Alice
+3: Carol
+]]>
+     </screen>
+    </example>
+    <example>
+     <title>Getting generated values with <literal>RETURNING</literal></title>
+     <programlisting role="php">
+<![CDATA[
+<?php
+$pdo->setAttribute(PDO::ATTR_CASE, PDO::CASE_LOWER);
+
+$stmt = $pdo->prepare('INSERT INTO customers (name, city) VALUES (?, ?) RETURNING id, name');
+$stmt->execute(['Dave', 'Faro']);
+var_dump($stmt->fetch(PDO::FETCH_ASSOC));
+?>
+]]>
+     </programlisting>
+     &example.outputs.similar;
+     <screen>
+<![CDATA[
+array(2) {
+  ["id"]=>
+  int(4)
+  ["name"]=>
+  string(4) "Dave"
+}
+]]>
+     </screen>
+    </example>
+    <example>
+     <title>Inserting a file into a <literal>BLOB</literal> column</title>
+     <programlisting role="php">
+<![CDATA[
+<?php
+$file = fopen('report.pdf', 'rb');
+
+$stmt = $pdo->prepare('INSERT INTO documents (name, content) VALUES (?, ?)');
+$stmt->bindValue(1, 'report.pdf');
+$stmt->bindParam(2, $file, PDO::PARAM_LOB);
+$stmt->execute();
+?>
+]]>
+     </programlisting>
+    </example>
+    <example>
+     <title>Counting affected rows and handling errors</title>
+     <programlisting role="php">
+<![CDATA[
+<?php
+$count = $pdo->exec("UPDATE customers SET city = 'Lisboa' WHERE city = 'Lisbon'");
+var_dump($count);
+
+try {
+    // Violates the primary key
+    $pdo->exec('INSERT INTO orders (id, total) VALUES (1, 5)');
+} catch (PDOException $e) {
+    var_dump($e->getCode(), $e->errorInfo[1]);
+}
+?>
+]]>
+     </programlisting>
+     &example.outputs.similar;
+     <screen>
+<![CDATA[
+int(2)
+string(5) "23000"
+int(-803)
+]]>
+     </screen>
+    </example>
+   </section>
+
    &reference.pdo-firebird.configure;
    &reference.pdo-firebird.constants;
   </partintro>
@@ -187,17 +395,25 @@ SQLSTATE[HY000]: General error: -901 invalid transaction handle (expecting expli
       <varlistentry>
        <term><literal>dbname</literal></term>
        <listitem>
-        <para>
-         The name of the database.
-        </para>
+        <simpara>
+         The database to connect to. The value is passed unchanged to the
+         Firebird client library, so any connection string it accepts can be
+         used: a file path or an alias defined in <filename>databases.conf</filename>,
+         optionally preceded by a host name and port
+         (<literal>host:</literal> or <literal>host/port:</literal>),
+         or a URL such as <literal>inet://host:port/database</literal>.
+        </simpara>
        </listitem>
       </varlistentry>
       <varlistentry>
        <term><literal>charset</literal></term>
        <listitem>
-        <para>
-         The character set.
-        </para>
+        <simpara>
+         The character set of the connection, for example <literal>UTF8</literal>.
+         The server converts text between the character set of each column
+         and this one. Text in columns declared with the character set
+         <literal>NONE</literal> is returned unchanged.
+        </simpara>
        </listitem>
       </varlistentry>
       <varlistentry>
@@ -216,6 +432,24 @@ SQLSTATE[HY000]: General error: -901 invalid transaction handle (expecting expli
          If not specified, the dialect defaults to <literal>3</literal>.
          Available as of PHP 7.4.0.
         </para>
+       </listitem>
+      </varlistentry>
+      <varlistentry>
+       <term><literal>user</literal></term>
+       <listitem>
+        <simpara>
+         The user name. Used when the <parameter>username</parameter> argument
+         of the constructor is &null;.
+        </simpara>
+       </listitem>
+      </varlistentry>
+      <varlistentry>
+       <term><literal>password</literal></term>
+       <listitem>
+        <simpara>
+         The password. Used when the <parameter>password</parameter> argument
+         of the constructor is &null;.
+        </simpara>
        </listitem>
       </varlistentry>
      </variablelist>
@@ -253,6 +487,20 @@ firebird:dbname=hostname/port:/path/to/DATABASE.FDB
        a Firebird database employee.fdb using localhost:
        <programlisting><![CDATA[
 firebird:dbname=localhost:/var/lib/firebird/2.5/data/employee.fdb
+]]>
+       </programlisting>
+      </para>
+     </example>
+     <example>
+      <title>PDO_FIREBIRD DSN examples with an alias and with a URL</title>
+      <para>
+       The following examples connect to the database registered as
+       <literal>employee</literal> in <filename>databases.conf</filename>
+       on the server <literal>dbhost</literal>, and to a database file
+       using the <literal>inet://</literal> URL syntax:
+       <programlisting><![CDATA[
+firebird:dbname=dbhost:employee;charset=UTF8
+firebird:dbname=inet://dbhost:3050//var/lib/firebird/data/test.fdb;charset=UTF8
 ]]>
        </programlisting>
       </para>
