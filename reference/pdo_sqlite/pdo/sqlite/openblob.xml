@@ -2,7 +2,7 @@
 <refentry xml:id="pdo-sqlite.openblob" xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink">
  <refnamediv>
   <refname>Pdo\Sqlite::openBlob</refname>
-  <refpurpose>Description</refpurpose>
+  <refpurpose>Opens a stream to read or write a BLOB</refpurpose>
  </refnamediv>
 
  <refsect1 role="description">
@@ -15,10 +15,20 @@
    <methodparam choice="opt"><type class="union"><type>string</type><type>null</type></type><parameter>dbname</parameter><initializer>"main"</initializer></methodparam>
    <methodparam choice="opt"><type>int</type><parameter>flags</parameter><initializer><constant>Pdo\Sqlite::OPEN_READONLY</constant></initializer></methodparam>
   </methodsynopsis>
-  &warn.undocumented.func;
   <simpara>
-   Description.
+   Opens a stream to read or write the BLOB which would be selected by:
   </simpara>
+  <simpara>
+   SELECT <parameter>column</parameter> FROM <parameter>dbname</parameter>.<parameter>table</parameter> WHERE rowid = <parameter>rowid</parameter>
+  </simpara>
+  <note>
+   <simpara>
+    It is not possible to change the size of a BLOB by writing to the stream.
+    Instead, an <literal>INSERT</literal> or <literal>UPDATE</literal> statement
+    has to be executed, possibly using SQLite's <literal>zeroblob()</literal>
+    function to set the desired size.
+   </simpara>
+  </note>
  </refsect1>
 
  <refsect1 role="parameters">
@@ -28,7 +38,7 @@
     <term><parameter>table</parameter></term>
     <listitem>
      <simpara>
-      Description.
+      The table name.
      </simpara>
     </listitem>
    </varlistentry>
@@ -36,7 +46,7 @@
     <term><parameter>column</parameter></term>
     <listitem>
      <simpara>
-      Description.
+      The column name.
      </simpara>
     </listitem>
    </varlistentry>
@@ -44,7 +54,7 @@
     <term><parameter>rowid</parameter></term>
     <listitem>
      <simpara>
-      Description.
+      The row ID.
      </simpara>
     </listitem>
    </varlistentry>
@@ -52,7 +62,9 @@
     <term><parameter>dbname</parameter></term>
     <listitem>
      <simpara>
-      Description.
+      The symbolic name of the database: <literal>"main"</literal> for the main
+      database, <literal>"temp"</literal> for temporary tables, or the name given
+      in the <literal>ATTACH</literal> statement for an attached database.
      </simpara>
     </listitem>
    </varlistentry>
@@ -60,7 +72,9 @@
     <term><parameter>flags</parameter></term>
     <listitem>
      <simpara>
-      One of the <constant>Pdo\Sqlite::OPEN_<replaceable>*</replaceable></constant>
+      Either <constant>Pdo\Sqlite::OPEN_READONLY</constant> or
+      <constant>Pdo\Sqlite::OPEN_READWRITE</constant> to open the stream
+      for reading only, or for reading and writing, respectively.
      </simpara>
     </listitem>
    </varlistentry>
@@ -70,15 +84,17 @@
  <refsect1 role="returnvalues">
   &reftitle.returnvalues;
   <simpara>
-   Description.
+   Returns a stream resource, &return.falseforfailure;.
   </simpara>
  </refsect1>
 
  <refsect1 role="errors">
   &reftitle.errors;
   <simpara>
-   When does this function issue <constant>E_*</constant> level errors,
-   and/or throw <exceptionname>Exception</exceptionname>s.
+   If the BLOB cannot be opened, an <constant>E_WARNING</constant> is emitted,
+   regardless of the current <constant>PDO::ATTR_ERRMODE</constant> setting.
+   This is the case if there is no such table, column or row, or if the value is
+   &null;, an integer or a floating point number.
   </simpara>
  </refsect1>
 
@@ -87,39 +103,45 @@
   <example xml:id="pdo-sqlite.openblob.example.basic">
    <title><methodname>Pdo\Sqlite::openBlob</methodname> example</title>
    <simpara>
-    Description.
+    This example reserves the space for the data with
+    <literal>zeroblob()</literal>, writes to the BLOB, and reads it again.
    </simpara>
    <programlisting role="php">
 <![CDATA[
 <?php
-echo "Code example";
+$db = new Pdo\Sqlite('sqlite::memory:');
+$db->exec('CREATE TABLE files (name TEXT, data BLOB)');
+
+$data = 'Lorem ipsum';
+$insert = $db->prepare('INSERT INTO files VALUES (?, zeroblob(?))');
+$insert->execute(['example.txt', strlen($data)]);
+$rowid = (int) $db->lastInsertId();
+
+$stream = $db->openBlob('files', 'data', $rowid, flags: Pdo\Sqlite::OPEN_READWRITE);
+fwrite($stream, $data);
+fclose($stream);
+
+$stream = $db->openBlob('files', 'data', $rowid);
+echo stream_get_contents($stream);
+fclose($stream);
 ?>
 ]]>
    </programlisting>
    &example.outputs;
    <screen>
 <![CDATA[
-Code example
+Lorem ipsum
 ]]>
    </screen>
   </example>
  </refsect1>
 
- <refsect1 role="notes">
-  &reftitle.notes;
-  <note>
-   <simpara>
-    Any notes that don't fit anywhere else should go here.
-   </simpara>
-  </note>
- </refsect1>
-
  <refsect1 role="seealso">
   &reftitle.seealso;
   <simplelist>
-   <member><methodname>ClassName::otherMethodName</methodname></member>
-   <member><function>some_function</function></member>
-   <!--<member><link linkend="some.id.chunk.to.link">something appendix</link></member>-->
+   <member><link linkend="pdo.lobs">Large Objects (LOBs)</link></member>
+   <member><methodname>PDO::lastInsertId</methodname></member>
+   <member><methodname>SQLite3::openBlob</methodname></member>
   </simplelist>
  </refsect1>
 
